@@ -669,7 +669,7 @@ body {
 .approach-marker { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform: rotate(calc(var(--step-offset) * -38deg)) translateX(calc(var(--dial-size) / -2)) rotate(calc(var(--step-offset) * 38deg)); transition: transform 900ms cubic-bezier(.22,1,.36,1); }
 .approach-marker::before { content: ""; position: absolute; width: 6px; height: 6px; left: -3px; top: -3px; border-radius: 50%; background: #555; transition: background 500ms, transform 500ms; }
 .approach-marker.is-active::before { background: #eeede8; transform: scale(1.4); }
-.approach-marker button { position: absolute; right: 24px; top: 0; transform: translateY(-50%) rotate(calc(var(--step-offset) * -25deg)); min-width: 72px; min-height: 72px; padding: .15em; border: 0; background: transparent; color: #454545; font: 300 clamp(4.5rem, 7vw, 7rem)/.85 var(--font-khand), "Arial Narrow", sans-serif; letter-spacing: -.07em; cursor: pointer; transition: color 500ms, transform 900ms cubic-bezier(.22,1,.36,1); }
+.approach-marker button { position: absolute; right: 24px; top: 0; transform: translateY(-50%) rotate(calc(var(--step-offset) * -25deg)); min-width: 72px; min-height: 72px; padding: .15em; border: 0; background: transparent; color: #969696; font: 300 clamp(4.5rem, 7vw, 7rem)/.85 var(--font-khand), "Arial Narrow", sans-serif; letter-spacing: -.07em; cursor: pointer; transition: color 500ms, transform 900ms cubic-bezier(.22,1,.36,1); }
 .approach-marker button:hover { color: #a5a5a5; }
 .approach-marker.is-active button { color: #eeede8; }
 .approach-marker button:focus-visible { outline: 1px solid #b5b5b5; outline-offset: 6px; }
@@ -956,6 +956,9 @@ html, body { max-width: 100%; overflow-x: clip; }
 .approach-stage { height: max(430px, calc(var(--dial-size) * .72)); }
 .approach-copy { right: calc(var(--dial-size) * .37 + clamp(1.5rem, 4vw, 4.5rem) + 100px); width: min(44cqw, 560px); }
 .approach-marker button { font-size: clamp(3rem, 8cqw, 7rem); }
+@media (min-width: 1280px) {
+  .approach-footer { margin-top: calc(-1 * clamp(2rem, 5dvh, 4rem)); }
+}
 @media (max-width: 767px) {
   .approach-stage { height: clamp(480px, 65dvh, 680px); }
   .approach-copy { right: calc(var(--dial-size) * .14 + 48px); width: calc(100% - var(--dial-size) * .14 - 48px); }

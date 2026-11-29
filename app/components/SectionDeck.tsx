@@ -23,8 +23,96 @@ export function SectionDeck({ children }: { children: ReactNode }) {
   const [introLeaving, setIntroLeaving] = useState(false);
   const root = useRef<HTMLElement>(null);
   const transferFocus = useRef(false);
+  const gesture = useRef({ lastWheel: 0, lockedUntil: 0, consumed: false });
   const panels = Children.toArray(children);
   const selectedIndex = sections.findIndex((item) => item.id === active);
+
+  useEffect(() => {
+    const element = root.current;
+    if (!element || !active) return;
+    const content = element.querySelector<HTMLElement>(`#deck-panel-${active}`);
+    if (!content) return;
+    let touch: { x: number; y: number } | null = null;
+
+    const canScroll = (target: EventTarget | null, direction: number) => {
+      let node: Element | null = target instanceof Element ? target : content;
+      while (node && content.contains(node)) {
+        if (node instanceof HTMLElement && /auto|scroll/.test(getComputedStyle(node).overflowY)) {
+          const remaining = node.scrollHeight - node.clientHeight;
+          if (direction > 0 ? node.scrollTop < remaining - 2 : node.scrollTop > 2) return true;
+        }
+        if (node === content) break;
+        node = node.parentElement;
+      }
+      return false;
+    };
+    const advance = (direction: number) => {
+      const now = performance.now();
+      if (now < gesture.current.lockedUntil) return;
+      gesture.current.lockedUntil = now + 950;
+      // A section can consume navigation to advance its own sequence first.
+      const section = content.querySelector(".snap-panel");
+      if (section && !section.dispatchEvent(new CustomEvent("vhetra:section-step", {
+        cancelable: true,
+        detail: { direction },
+      }))) return;
+      const next = sections[selectedIndex + direction];
+      if (!next) return;
+      transferFocus.current = content.contains(document.activeElement);
+      const destination = element.querySelector<HTMLElement>(`#deck-panel-${next.id}`);
+      if (destination) destination.scrollTop = direction > 0 ? 0 : destination.scrollHeight;
+      setActive(next.id);
+      window.history.pushState(null, "", `#${next.id}`);
+    };
+    const blocked = (event: Event) => event.defaultPrevented || !!document.querySelector("dialog[open]");
+    const wheel = (event: WheelEvent) => {
+      if (blocked(event) || event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+      const now = performance.now();
+      if (now - gesture.current.lastWheel > 180) gesture.current.consumed = false;
+      gesture.current.lastWheel = now;
+      if (gesture.current.consumed || now < gesture.current.lockedUntil) {
+        event.preventDefault();
+        return;
+      }
+      const direction = event.deltaY > 0 ? 1 : -1;
+      if (canScroll(event.target, direction)) return;
+      event.preventDefault();
+      gesture.current.consumed = true;
+      advance(direction);
+    };
+    const start = (event: TouchEvent) => {
+      touch = !blocked(event) && event.touches.length === 1
+        ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+    };
+    const move = (event: TouchEvent) => {
+      if (!touch || blocked(event) || event.touches.length !== 1) return;
+      const deltaY = touch.y - event.touches[0].clientY;
+      const deltaX = touch.x - event.touches[0].clientX;
+      if (Math.abs(deltaX) >= Math.abs(deltaY)) return;
+      const direction = deltaY > 0 ? 1 : -1;
+      if (canScroll(event.target, direction)) {
+        touch = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+        return;
+      }
+      event.preventDefault();
+      if (Math.abs(deltaY) < 42) return;
+      touch = null;
+      advance(direction);
+    };
+    const end = () => { touch = null; };
+    content.addEventListener("wheel", wheel, { passive: false });
+    content.addEventListener("touchstart", start, { passive: true });
+    content.addEventListener("touchmove", move, { passive: false });
+    content.addEventListener("touchend", end);
+    content.addEventListener("touchcancel", end);
+    return () => {
+      content.removeEventListener("wheel", wheel);
+      content.removeEventListener("touchstart", start);
+      content.removeEventListener("touchmove", move);
+      content.removeEventListener("touchend", end);
+      content.removeEventListener("touchcancel", end);
+    };
+  }, [active, selectedIndex]);
 
   useEffect(() => {
     const sync = () => {

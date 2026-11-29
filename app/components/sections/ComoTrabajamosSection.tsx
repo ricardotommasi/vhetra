@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useId, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { useTranslations } from "next-intl";
 import { whatsappUrl } from "@/app/config/site";
 
@@ -15,7 +15,24 @@ export function ComoTrabajamosSection() {
   const id = useId();
   const [active, setActive] = useState(0);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const section = useRef<HTMLElement>(null);
   const step = STEPS[active];
+
+  useEffect(() => {
+    const element = section.current;
+    const advance = (event: Event) => {
+      const direction = (event as CustomEvent<{ direction: number }>).detail.direction;
+      const next = active + direction;
+      if (next < 0 || next >= STEPS.length) return;
+      event.preventDefault();
+      if (buttons.current[active] === document.activeElement) {
+        buttons.current[next]?.focus({ preventScroll: true });
+      }
+      setActive(next);
+    };
+    element?.addEventListener("vhetra:section-step", advance);
+    return () => element?.removeEventListener("vhetra:section-step", advance);
+  }, [active]);
 
   function select(index: number, focus = false) {
     setActive(index);
@@ -23,7 +40,7 @@ export function ComoTrabajamosSection() {
   }
 
   return (
-    <section id="filosofia" className="snap-panel approach-section" aria-labelledby={`${id}-heading`}>
+    <section ref={section} id="filosofia" className="snap-panel approach-section" aria-labelledby={`${id}-heading`}>
       <div className="section-panel-content approach-content">
         <header className="approach-header">
           <h2 id={`${id}-heading`}>{t("title")}</h2>
