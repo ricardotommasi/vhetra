@@ -151,7 +151,7 @@ export function SectionDeck({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!introReady || active !== null) return;
-    const timer = window.setTimeout(() => setIntroLeaving(true), 3000);
+    const timer = window.setTimeout(() => setIntroLeaving(true), 2000);
     return () => window.clearTimeout(timer);
   }, [active, introReady]);
 
@@ -188,7 +188,7 @@ export function SectionDeck({ children }: { children: ReactNode }) {
           return (
             <div key={section.id} className={`deck-sheet ${index % 2 ? "is-dark" : "is-light"} ${active === section.id ? "is-active" : ""}`} style={{ "--sheet-index": index, "--sheet-depth": depth } as CSSProperties}>
               <div className="deck-folder-surface">
-              {index === 0 && <div className="deck-hero-background" aria-hidden="true"><HeroMedia enabled={active === null || active === "inicio"} /><div className="deck-hero-wash" /></div>}
+              {index === 0 && active === "inicio" && <div className="deck-hero-background" aria-hidden="true"><HeroMedia enabled /><div className="deck-hero-wash" /></div>}
               <button type="button" id={`deck-tab-${section.id}`} className="deck-tab" onClick={() => open(section.id)} aria-controls={`deck-panel-${section.id}`} aria-expanded={active === section.id} aria-current={active === section.id ? "location" : undefined}
                 onKeyDown={(event) => {
                   let next: number;

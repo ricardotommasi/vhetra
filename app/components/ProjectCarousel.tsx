@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type CSSPrope
 import { useTranslations } from "next-intl";
 import type { Proyecto } from "../model/proyecto.type";
 
-const mobileQuery = "(max-width: 767px)";
+const mobileQuery = "(max-width: 767px), (max-aspect-ratio: 6/5)";
 function subscribeMobile(callback: () => void) {
   const query = window.matchMedia(mobileQuery);
   query.addEventListener("change", callback);
@@ -23,6 +23,7 @@ export function ProjectCarousel({ projects, onSelect, paused }: { projects: Proy
   const tilesRef = useRef<(HTMLDivElement | null)[]>([]);
   const angle = useRef(0);
   const targetAngle = useRef(0);
+  const scrollRotation = useRef(0);
   const redraw = useRef(() => {});
   const camera = useRef({ x: 0, y: 0, targetX: 0, targetY: 0 });
   const interaction = useRef({ focus: false, hover: false, visible: false, down: false, pointer: -1, x: 0, y: 0, originX: 0, originAngle: 0, distance: 0 });
@@ -39,6 +40,25 @@ export function ProjectCarousel({ projects, onSelect, paused }: { projects: Proy
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
     const section = element.closest("section") ?? element;
     const content = element.closest(".deck-sheet-content");
+    const step = (event: Event) => {
+      if (paused) { event.preventDefault(); return; }
+      const direction = (event as CustomEvent<{ direction: number }>).detail.direction;
+      if (direction > 0 && scrollRotation.current >= 360) return;
+      if (direction < 0 && scrollRotation.current <= 0) return;
+      event.preventDefault();
+      scrollRotation.current = Math.max(0, Math.min(360, scrollRotation.current + direction * 45));
+      targetAngle.current -= direction * 45;
+      wake();
+    };
+    const wheel = (event: WheelEvent) => {
+      if (paused || event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+      event.preventDefault();
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientWidth : 1;
+      targetAngle.current -= event.deltaX * unit * .22;
+      wake();
+    };
+    section.addEventListener("vhetra:section-step", step);
+    element.addEventListener("wheel", wheel, { passive: false });
     const trackCursor = (event: PointerEvent) => {
       if (event.pointerType !== "mouse") return;
       const bounds = section.getBoundingClientRect();
@@ -90,7 +110,11 @@ export function ProjectCarousel({ projects, onSelect, paused }: { projects: Proy
     redraw.current = wake;
     const observer = new IntersectionObserver(([entry]) => { interaction.current.visible = entry.isIntersecting; wake(); }, { threshold: 0.1 });
     observer.observe(element);
-    const visibility = () => { previous = 0; wake(); };
+    const visibility = () => {
+      previous = 0;
+      if (content?.getAttribute("aria-hidden") === "true") scrollRotation.current = 0;
+      wake();
+    };
     const mutation = new MutationObserver(visibility);
     if (content) mutation.observe(content, { attributes: true, attributeFilter: ["aria-hidden"] });
     document.addEventListener("visibilitychange", visibility);
@@ -102,13 +126,19 @@ export function ProjectCarousel({ projects, onSelect, paused }: { projects: Proy
       reduce.removeEventListener("change", visibility);
       section.removeEventListener("pointermove", trackCursor);
       section.removeEventListener("pointerleave", resetCursor);
+      section.removeEventListener("vhetra:section-step", step);
+      element.removeEventListener("wheel", wheel);
     };
   }, [paused, tiles.length]);
 
   function move(direction: number) {
     if (projects.length < 2) return;
-    const next = (active + direction + projects.length) % projects.length;
-    select(next);
+    const tileStep = 360 / tiles.length;
+    const nextTile = Math.round(-targetAngle.current / tileStep) + direction;
+    const next = ((nextTile % projects.length) + projects.length) % projects.length;
+    targetAngle.current = -nextTile * tileStep;
+    setActive(next);
+    redraw.current();
     setAnnouncement(`${next + 1} / ${projects.length}: ${projects[next].miniTitulo}`);
     if (document.activeElement?.closest(".orbit-tile")) tilesRef.current[next]?.querySelector("button")?.focus({ preventScroll: true });
   }
@@ -116,7 +146,7 @@ export function ProjectCarousel({ projects, onSelect, paused }: { projects: Proy
   function select(index: number) {
     const period = 360 / copies;
     const position = -index * 360 / tiles.length;
-    targetAngle.current = position + Math.round((angle.current - position) / period) * period;
+    targetAngle.current = position + Math.round((targetAngle.current - position) / period) * period;
     setActive(index % projects.length);
     redraw.current();
   }

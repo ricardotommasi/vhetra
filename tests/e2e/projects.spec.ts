@@ -16,11 +16,10 @@ test("cursor changes the view smoothly and rear project images remain double-sid
   await expect(rear).toHaveCSS("backface-visibility", "visible");
   await expect.poll(() => rear.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
   await expect.poll(() => rear.evaluate((image) => Number(getComputedStyle(image.parentElement!).opacity))).toBeLessThan(0.08);
-  await expect.poll(() => rear.evaluate((image) => parseFloat(getComputedStyle(image).filter.match(/blur\(([\d.]+)px\)/)?.[1] ?? "0"))).toBeGreaterThan(8);
+  await expect.poll(() => rear.evaluate((image) => parseFloat(getComputedStyle(image.parentElement!).filter.match(/blur\(([\d.]+)px\)/)?.[1] ?? "0"))).toBeGreaterThan(8);
   await page.screenshot({ path: testInfo.outputPath("orbit-cursor-right.png") });
-  await page.locator("nav").hover();
+  await page.locator(".deck-tools").hover();
   await expect.poll(() => axis.evaluate((element) => Math.abs(new DOMMatrix(getComputedStyle(element).transform).m41))).toBeLessThan(1);
-  await page.mouse.move(bounds!.x + bounds!.width * 0.5, bounds!.y + bounds!.height * 0.5);
   const ring = page.locator(".orbit-ring");
   const before = await ring.evaluate((element) => getComputedStyle(element).transform);
   await expect.poll(() => ring.evaluate((element) => getComputedStyle(element).transform)).not.toBe(before);
@@ -43,6 +42,7 @@ test("project grows into detail, reveals story on scroll and keeps the backgroun
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/es#proyectos");
   const opener = page.locator('.orbit-tile button:not([aria-hidden])').first();
+  const overflow = await page.locator(".snap-page").evaluate((element) => element.style.overflow);
   await opener.focus();
   await opener.press("Enter");
   const detail = page.getByRole("dialog");
@@ -63,19 +63,19 @@ test("project grows into detail, reveals story on scroll and keeps the backgroun
   await page.keyboard.press("Escape");
   await expect(detail).toHaveCount(0);
   await expect(opener).toBeFocused();
-  await expect(page.locator(".snap-page")).not.toHaveCSS("overflow", "hidden");
+  expect(await page.locator(".snap-page").evaluate((element) => element.style.overflow)).toBe(overflow);
   expect(errors).toEqual([]);
 });
 
-test("new projects show the supplied image without invented details", async ({ page }) => {
+test("KIM opens its supplied project details and website", async ({ page }) => {
   await page.goto("/en#proyectos");
-  const opener = page.getByRole("button", { name: "KIM: Digital project", exact: true });
+  const opener = page.getByRole("button", { name: "KIM: Landing page + admin panel", exact: true });
   await opener.focus();
   await opener.press("Enter");
   const detail = page.getByRole("dialog");
   await expect(detail).toHaveAccessibleName("KIM");
-  await expect(detail.locator(".project-content-pending")).toHaveText("More about this project coming soon.");
-  await expect(detail.getByRole("link")).toHaveCount(0);
-  await detail.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(detail.locator(".project-content-pending")).toHaveCount(0);
+  await expect(detail.getByRole("link", { name: "Visit site" })).toHaveAttribute("href", "https://kim.vhetra.com.ar/");
+  await detail.getByRole("button", { name: "Back to projects", exact: true }).first().click();
   await expect(opener).toBeFocused();
 });
